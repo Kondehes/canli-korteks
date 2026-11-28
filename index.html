@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Canlı Korteks — Aksiyon Potansiyeli Ağı</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#04070f">
+<style>
+:root{--bg:#04070f;--card:#0b1120;--card2:#121b30;--line:#1e2d4d;--txt:#eef4ff;--mut:#7f96bf;--cyan:#22d3ee;--mag:#f43f5e;--gold:#f59e0b;--ok:#22c55e}
+*{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+body{background:radial-gradient(circle at 50% 0%,#0f1a36 0%,#04070f 65%);color:var(--txt);padding-bottom:28px;min-height:100vh}
+.top{position:sticky;top:0;z-index:20;background:rgba(4,7,15,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:10px 14px;display:flex;justify-content:space-between;align-items:center}
+.top h1{font-size:15px;font-weight:900;letter-spacing:.6px;color:var(--cyan)}
+.top p{font-size:10.5px;color:var(--mut)}
+.wrap{max-width:780px;margin:0 auto;padding:10px}
+.stage{background:#02040a;border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-bottom:10px;position:relative;box-shadow:0 12px 34px rgba(0,0,0,.6)}
+canvas#brain{width:100%;height:340px;display:block;touch-action:none;cursor:crosshair}
+.hud{position:absolute;top:8px;left:10px;right:10px;display:flex;justify-content:space-between;pointer-events:none;font-size:10.5px;font-weight:700}
+.hud-pill{background:rgba(4,7,15,.75);border:1px solid rgba(34,211,238,.25);padding:4px 8px;border-radius:999px;color:var(--cyan)}
+.scope-box{background:#03060d;border:1px solid var(--line);border-radius:12px;padding:8px;margin-bottom:10px}
+.scope-head{display:flex;justify-content:space-between;font-size:10.5px;color:var(--mut);margin-bottom:4px;font-weight:700}
+canvas#scope{width:100%;height:110px;display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.card h2{font-size:12px;color:var(--cyan);text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.btn{border:none;border-radius:9px;padding:8px 8px;font-size:11.5px;font-weight:800;cursor:pointer;background:var(--card2);color:var(--txt);border:1px solid var(--line);transition:.15s}
+.btn:active{transform:scale(.96)}
+.btn.active{border-color:var(--cyan);background:rgba(34,211,238,.18);color:var(--cyan)}
+.btn-gold.active{border-color:var(--gold);background:rgba(245,158,11,.2);color:var(--gold)}
+.btn-mag.active{border-color:var(--mag);background:rgba(244,63,94,.2);color:var(--mag)}
+.sl-row{margin-bottom:8px}
+.sl-head{display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:3px}
+.sl-head span{color:var(--mut)}
+input[type="range"]{width:100%;accent-color:var(--cyan)}
+.legend{display:flex;gap:12px;font-size:10.5px;color:var(--mut);margin-top:6px;flex-wrap:wrap}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div>
+    <h1>🧠 CANLI KORTEKS</h1>
+    <p>Izhikevich Aksiyon Potansiyeli & Hebbian LTP</p>
+  </div>
+  <div style="display:flex;gap:6px">
+    <button class="btn" onclick="sokVer()">⚡ Şok</button>
+    <button class="btn" onclick="agKur()">🔄 Yenile</button>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="stage">
+    <canvas id="brain"></canvas>
+    <div class="hud">
+      <div class="hud-pill" id="hzPill">Ateşleme: 0 Hz</div>
+      <div class="hud-pill" id="modPill" style="color:var(--gold);border-color:rgba(245,158,11,.3)">Normal Korteks</div>
+    </div>
+  </div>
+
+  <div class="scope-box">
+    <div class="scope-head">
+      <span style="color:var(--cyan)">📈 CANLI EEG (Kortikal LFP)</span>
+      <span style="color:var(--gold)" id="vmInfo">Nöron #0: -65 mV</span>
+    </div>
+    <canvas id="scope"></canvas>
+  </div>
+
+  <div class="card">
+    <h2>👆 Dokunma Modu & Plastisite</h2>
+    <div class="grid3" style="margin-bottom:8px">
+      <button class="btn active" id="m-stim" onclick="touchMod('stim',this)">⚡ Elektrot Uyar</button>
+      <button class="btn btn-gold" id="m-probe" onclick="touchMod('probe',this)">🔍 Nöron İncele</button>
+      <button class="btn btn-mag" id="m-lesion" onclick="touchMod('lesion',this)">✂️ Sustur</button>
+    </div>
+    <button class="btn btn-gold active" id="btnLtp" style="width:100%" onclick="ltpToggle()">🧲 Hebbian LTP Öğrenme: AÇIK (Ateşlenen Yollar Güçlenir)</button>
+  </div>
+
+  <div class="card">
+    <h2>💊 Nörofizyoloji Senaryoları</h2>
+    <div class="grid4">
+      <button class="btn active" id="p-normal" onclick="senaryo('normal',this)">🧘 Normal</button>
+      <button class="btn btn-mag" id="p-epilepsi" onclick="senaryo('epilepsi',this)">⚡ Epilepsi</button>
+      <button class="btn" id="p-sedasyon" onclick="senaryo('sedasyon',this)">💊 Sedasyon</button>
+      <button class="btn btn-gold" id="p-hafiza" onclick="senaryo('hafiza',this)">🧠 LTP Mod</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>🎛️ Nörotransmitter Dengesi</h2>
+    <div class="sl-row">
+      <div class="sl-head"><span>⚡ Glutamat (Eksitatör Kazanç)</span><b id="vGlu">1.00x</b></div>
+      <input id="slGlu" type="range" min="0.2" max="2.4" step="0.05" value="1.0" oninput="slGuncelle()">
+    </div>
+    <div class="sl-row">
+      <div class="sl-head"><span>🛑 GABA (İnhibitör Fren)</span><b id="vGaba">1.00x</b></div>
+      <input id="slGaba" type="range" min="0.1" max="2.4" step="0.05" value="1.0" oninput="slGuncelle()">
+    </div>
+    <div class="sl-row" style="margin-bottom:0">
+      <div class="sl-head"><span>🌊 Talamik Gürültü (Spontan Giriş)</span><b id="vNoise">3.8</b></div>
+      <input id="slNoise" type="range" min="0" max="9" step="0.2" value="3.8" oninput="slGuncelle()">
+    </div>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--cyan)"></i>Eksitatör (Glutamat)</span>
+      <span><i class="dot" style="background:var(--mag)"></i>İnhibitör (GABA)</span>
+      <span><i class="dot" style="background:var(--gold)"></i>LTP Güçlenmiş Sinaps</span>
+    </div>
+  </div>
+</div>
+
+<script>
+const cv = document.getElementById("brain");
+const ctx = cv.getContext("2d");
+const sc = document.getElementById("scope");
+const sctx = sc.getContext("2d");
+
+let W = 600, H = 340, SW = 600, SH = 110;
+let neurons = [], synapses = [], pulses = [];
+let selectedIdx = 0;
+let mode = "stim";
+let ltpOn = true;
+let gluGain = 1.0, gabaGain = 1.0, noiseAmp = 3.8;
+let pointerDown = false, px = 0, py = 0;
+
+const eegHist = new Array(220).fill(0);
+const vmHist = new Array(220).fill(-65);
+let spikeCounter = 0, lastHzTime = performance.now();
+
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = cv.clientWidth; H = cv.clientHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  SW = sc.clientWidth; SH = sc.clientHeight;
+  sc.width = SW * dpr; sc.height = SH * dpr;
+  sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+function agKur() {
+  neurons = []; synapses = []; pulses = [];
+  const N = 86;
+  const pad = 26;
+  for (let i = 0; i < N; i++) {
+    const inh = i >= Math.floor(N * 0.8); // %80 Eksitator, %20 Inhibitor
+    const r = Math.random();
+    neurons.push({
+      id: i,
+      x: pad + Math.random() * (W - pad * 2),
+      y: pad + Math.random() * (H - pad * 2),
+      inh,
+      // Izhikevich parametreleri (RS eksitator / FS inhibitor)
+      a: inh ? (0.02 + 0.08 * r) : 0.02,
+      b: inh ? (0.25 - 0.05 * r) : 0.2,
+      c: inh ? -65 : (-65 + 15 * r * r),
+      d: inh ? 2 : (8 - 6 * r * r),
+      v: -65,
+      u: -13,
+      I: 0,
+      glow: 0,
+      lastSpike: -999,
+      dead: false
+    });
+  }
+
+  // Yakin komsuluk + az sayida uzun menzilli kortikal baglanti
+  for (let i = 0; i < N; i++) {
+    const ni = neurons[i];
+    const dists = [];
+    for (let j = 0; j < N; j++) {
+      if (i === j) continue;
+      const dx = ni.x - neurons[j].x, dy = ni.y - neurons[j].y;
+      dists.push({ j, d: Math.hypot(dx, dy) });
+    }
+    dists.sort((a, b) => a.d - b.d);
+    const bagSayi = ni.inh ? 7 : 5;
+    for (let k = 0; k < bagSayi; k++) {
+      const target = dists[k].j;
+      synapses.push({
+        from: i, to: target,
+        w: ni.inh ? -(7 + Math.random() * 5) : (5 + Math.random() * 5),
+        ltp: 0
+      });
+    }
+    // %20 ihtimalle uzun menzilli baglanti
+    if (!ni.inh && Math.random() < 0.22) {
+      const rnd = Math.floor(Math.random() * N);
+      if (rnd !== i) synapses.push({ from: i, to: rnd, w: 6, ltp: 0 });
+    }
+  }
+  selectedIdx = 0;
+}
+
+function touchMod(m, btn) {
+  mode = m;
+  ["m-stim","m-probe","m-lesion"].forEach(id => document.getElementById(id).classList.remove("active"));
+  btn.classList.add("active");
+}
+
+function ltpToggle() {
+  ltpOn = !ltpOn;
+  const b = document.getElementById("btnLtp");
+  b.classList.toggle("active", ltpOn);
+  b.innerText = ltpOn ? "🧲 Hebbian LTP Öğrenme: AÇIK (Ateşlenen Yollar Güçlenir)" : "🧲 Hebbian LTP Öğrenme: KAPALI";
+}
+
+function slGuncelle() {
+  gluGain = parseFloat(document.getElementById("slGlu").value);
+  gabaGain = parseFloat(document.getElementById("slGaba").value);
+  noiseAmp = parseFloat(document.getElementById("slNoise").value);
+  document.getElementById("vGlu").innerText = gluGain.toFixed(2) + "x";
+  document.getElementById("vGaba").innerText = gabaGain.toFixed(2) + "x";
+  document.getElementById("vNoise").innerText = noiseAmp.toFixed(1);
+}
+
+function senaryo(ad, btn) {
+  ["p-normal","p-epilepsi","p-sedasyon","p-hafiza"].forEach(id => document.getElementById(id).classList.remove("active"));
+  btn.classList.add("active");
+  const cfg = {
+    normal:   { glu: 1.0, gaba: 1.0, noise: 3.8, lbl: "Normal Korteks", ltp: true },
+    epilepsi: { glu: 2.1, gaba: 0.15, noise: 5.2, lbl: "⚡ Epileptik Fırtına", ltp: false },
+    sedasyon: { glu: 0.45, gaba: 2.2, noise: 1.4, lbl: "💊 GABA Sedasyon", ltp: false },
+    hafiza:   { glu: 1.25, gaba: 0.9, noise: 2.0, lbl: "🧠 LTP Hafıza Modu", ltp: true }
+  }[ad];
+  document.getElementById("slGlu").value = cfg.glu;
+  document.getElementById("slGaba").value = cfg.gaba;
+  document.getElementById("slNoise").value = cfg.noise;
+  document.getElementById("modPill").innerText = cfg.lbl;
+  ltpOn = cfg.ltp;
+  document.getElementById("btnLtp").classList.toggle("active", ltpOn);
+  document.getElementById("btnLtp").innerText = ltpOn ? "🧲 Hebbian LTP Öğrenme: AÇIK (Ateşlenen Yollar Güçlenir)" : "🧲 Hebbian LTP Öğrenme: KAPALI";
+  slGuncelle();
+}
+
+function sokVer() {
+  neurons.forEach(n => { if (!n.dead && Math.random() < 0.45) n.I += 34; });
+}
+
+function getPos(e) {
+  const r = cv.getBoundingClientRect();
+  const t = e.touches ? e.touches[0] : e;
+  return { x: t.clientX - r.left, y: t.clientY - r.top };
+}
+
+function handleTouch(x, y) {
+  px = x; py = y;
+  if (mode === "probe") {
+    let best = 0, bestD = 1e9;
+    neurons.forEach((n, i) => {
+      const d = Math.hypot(n.x - x, n.y - y);
+      if (d < bestD) { bestD = d; best = i; }
+    });
+    selectedIdx = best;
+    return;
+  }
+  neurons.forEach(n => {
+    const d = Math.hypot(n.x - x, n.y - y);
+    if (d < 56) {
+      if (mode === "stim" && !n.dead) n.I += 28 * (1 - d / 60);
+      else if (mode === "lesion") { n.dead = true; n.v = -80; }
+    }
+  });
+}
+
+cv.addEventListener("pointerdown", e => { pointerDown = true; const p = getPos(e); handleTouch(p.x, p.y); });
+cv.addEventListener("pointermove", e => { if (!pointerDown) return; const p = getPos(e); handleTouch(p.x, p.y); });
+window.addEventListener("pointerup", () => { pointerDown = false; });
+
+let simTime = 0;
+function step() {
+  simTime++;
+  if (pointerDown && mode !== "probe") handleTouch(px, py);
+
+  let stepSpikes = 0;
+  let sumV = 0;
+
+  // Izhikevich entegrasyonu (dt = 0.5ms x 2 adim)
+  for (let i = 0; i < neurons.length; i++) {
+    const n = neurons[i];
+    if (n.dead) { n.glow *= 0.85; continue; }
+
+    // Talamik spontan gurultu
+    const noise = (Math.random() - 0.35) * noiseAmp * 2.2;
+    const I = n.I + noise;
+    n.I *= 0.55;
+
+    for (let s = 0; s < 2; s++) {
+      n.v += 0.5 * (0.04 * n.v * n.v + 5 * n.v + 140 - n.u + I);
+      n.u += 0.5 * (n.a * (n.b * n.v - n.u));
+    }
+
+    if (n.v >= 30) {
+      n.v = n.c;
+      n.u += n.d;
+      n.glow = 1.0;
+      n.lastSpike = simTime;
+      stepSpikes++;
+      spikeCounter++;
+
+      // Sinapslardan aksiyon potansiyeli gonder
+      for (let k = 0; k < synapses.length; k++) {
+        const sy = synapses[k];
+        if (sy.from === i) {
+          const target = neurons[sy.to];
+          if (!target.dead) {
+            const gain = sy.w > 0 ? gluGain : gabaGain;
+            target.I += sy.w * gain;
+            if (pulses.length < 260) {
+              pulses.push({ from: i, to: sy.to, t: 0, inh: sy.w < 0, ltp: sy.ltp });
+            }
+          }
+        }
+        // Hebbian LTP: post-sinaptik ateslendiginde yakin zamanda ateslenmis pre-sinaptik yolu guclendir
+        if (ltpOn && sy.to === i && sy.w > 0) {
+          const pre = neurons[sy.from];
+          const dt = simTime - pre.lastSpike;
+          if (dt > 0 && dt <= 14) {
+            sy.w = Math.min(18, sy.w + 0.45);
+            sy.ltp = Math.min(1, sy.ltp + 0.14);
+          }
+        }
+      }
+    } else {
+      n.glow *= 0.88;
+    }
+
+    if (n.v < -95) n.v = -95;
+    sumV += n.v;
+  }
+
+  // Cok yavas sinaptik unutma
+  if (simTime % 30 === 0) {
+    for (let k = 0; k < synapses.length; k++) {
+      if (synapses[k].ltp > 0) synapses[k].ltp = Math.max(0, synapses[k].ltp - 0.008);
+    }
+  }
+
+  // EEG & secili noron gecmisi
+  const avgV = sumV / Math.max(1, neurons.length);
+  eegHist.push((avgV + 65) * 1.4 + stepSpikes * 4.2);
+  if (eegHist.length > 220) eegHist.shift();
+
+  const sel = neurons[selectedIdx] || neurons[0];
+  vmHist.push(sel.glow > 0.85 ? 30 : sel.v);
+  if (vmHist.length > 220) vmHist.shift();
+
+  const now = performance.now();
+  if (now - lastHzTime >= 500) {
+    const hz = Math.round((spikeCounter / ((now - lastHzTime) / 1000)));
+    document.getElementById("hzPill").innerText = `Ateşleme: ${hz} Hz`;
+    document.getElementById("vmInfo").innerText = `Nöron #${sel.id} (${sel.inh?'GABA':'GLU'}): ${Math.round(sel.v)} mV`;
+    spikeCounter = 0;
+    lastHzTime = now;
+  }
+}
+
+function draw() {
+  ctx.fillStyle = "rgba(2,4,10,0.38)";
+  ctx.fillRect(0, 0, W, H);
+
+  // Sinapslar
+  for (let k = 0; k < synapses.length; k++) {
+    const sy = synapses[k];
+    const a = neurons[sy.from], b = neurons[sy.to];
+    if (a.dead || b.dead) continue;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    if (sy.ltp > 0.12) {
+      ctx.strokeStyle = `rgba(245,158,11,${0.18 + sy.ltp * 0.65})`;
+      ctx.lineWidth = 1 + sy.ltp * 2.2;
+    } else {
+      ctx.strokeStyle = sy.w < 0 ? "rgba(244,63,94,0.11)" : "rgba(34,211,238,0.10)";
+      ctx.lineWidth = 0.8;
+    }
+    ctx.stroke();
+  }
+
+  // Aksiyon potansiyeli dalgalari (pulses)
+  for (let i = pulses.length - 1; i >= 0; i--) {
+    const p = pulses[i];
+    p.t += 0.14;
+    if (p.t >= 1) { pulses.splice(i, 1); continue; }
+    const a = neurons[p.from], b = neurons[p.to];
+    const x = a.x + (b.x - a.x) * p.t;
+    const y = a.y + (b.y - a.y) * p.t;
+    ctx.beginPath();
+    ctx.arc(x, y, p.ltp > 0.25 ? 3.2 : 2.3, 0, Math.PI * 2);
+    ctx.fillStyle = p.inh ? "#fb7185" : (p.ltp > 0.25 ? "#fbbf24" : "#67e8f9");
+    ctx.fill();
+  }
+
+  // Noron govdeleri
+  for (let i = 0; i < neurons.length; i++) {
+    const n = neurons[i];
+    const r = (n.inh ? 4.5 : 5.2) + n.glow * 5;
+    if (n.glow > 0.15) {
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, r + 6 * n.glow, 0, Math.PI * 2);
+      ctx.fillStyle = n.inh ? `rgba(244,63,94,${n.glow*0.35})` : `rgba(34,211,238,${n.glow*0.4})`;
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = n.dead ? "#1e293b" : (n.glow > 0.7 ? "#ffffff" : (n.inh ? "#f43f5e" : "#22d3ee"));
+    ctx.fill();
+
+    if (i === selectedIdx) {
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, r + 5, 0, Math.PI * 2);
+      ctx.strokeStyle = "#f59e0b";
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+    }
+  }
+
+  // Elektrot halkasi
+  if (pointerDown && mode !== "probe") {
+    ctx.beginPath();
+    ctx.arc(px, py, 52, 0, Math.PI * 2);
+    ctx.strokeStyle = mode === "stim" ? "rgba(34,211,238,0.55)" : "rgba(244,63,94,0.65)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  // OSILOSKOP (Ust: EEG, Alt: Secili Noron Vm)
+  sctx.fillStyle = "#03060d";
+  sctx.fillRect(0, 0, SW, SH);
+  sctx.strokeStyle = "rgba(30,45,77,0.6)";
+  sctx.beginPath(); sctx.moveTo(0, SH/2); sctx.lineTo(SW, SH/2); sctx.stroke();
+
+  // EEG Cizimi
+  sctx.beginPath();
+  for (let i = 0; i < eegHist.length; i++) {
+    const x = (i / (eegHist.length - 1)) * SW;
+    const y = Math.max(4, Math.min(SH/2 - 4, SH * 0.28 - eegHist[i] * 0.45));
+    i === 0 ? sctx.moveTo(x, y) : sctx.lineTo(x, y);
+  }
+  sctx.strokeStyle = "#22d3ee";
+  sctx.lineWidth = 1.6;
+  sctx.stroke();
+
+  // Tek Noron Aksiyon Potansiyeli (-90mV .. +35mV)
+  sctx.beginPath();
+  for (let i = 0; i < vmHist.length; i++) {
+    const x = (i / (vmHist.length - 1)) * SW;
+    const norm = (vmHist[i] + 90) / 125;
+    const y = SH - 6 - Math.max(0, Math.min(1, norm)) * (SH/2 - 12);
+    i === 0 ? sctx.moveTo(x, y) : sctx.lineTo(x, y);
+  }
+  sctx.strokeStyle = "#f59e0b";
+  sctx.lineWidth = 1.6;
+  sctx.stroke();
+}
+
+function loop() {
+  step();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+window.addEventListener("resize", resize);
+resize();
+agKur();
+loop();
+</script>
+</body>
+</html>
